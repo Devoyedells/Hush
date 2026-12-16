@@ -1,0 +1,14 @@
+import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+@Entity('game_rounds')
+@Index('UQ_hush_room_mission',['roomId','missionNumber'],{unique:true})
+export class GameRoundEntity {
+  @PrimaryGeneratedColumn('uuid') id!:string;
+  @Column({name:'room_id',type:'uuid'}) roomId!:string;
+  @Column({name:'mission_number',type:'integer'}) missionNumber!:number;
+  @Column({name:'category_id',length:40}) categoryId!:string;
+  @Column({name:'secret_word',length:160}) secretWord!:string;
+  @Column({name:'spy_user_ids',type:'jsonb'}) spyUserIds!:string[];
+  @Column({length:24,default:'discussion'}) phase!:string;
+  @Column({type:'jsonb',nullable:true}) result!:Record<string,unknown>|null;
+  @CreateDateColumn({name:'created_at',type:'timestamptz'}) createdAt!:Date;
+}

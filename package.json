@@ -1,0 +1,19 @@
+{
+  "name": "hush-game",
+  "private": true,
+  "type": "module",
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev": "npm run db:up && npm run db:migrate && concurrently -n server,client -c green,blue \"npm:dev:server\" \"npm:dev:client\"",
+    "dev:client": "npm run dev --workspace=@hush/client",
+    "dev:server": "npm run dev --workspace=@hush/server",
+    "build": "npm run build:client && npm run build:server",
+    "build:client": "npm run build --workspace=@hush/client",
+    "build:server": "npm run build --workspace=@hush/server",
+    "db:up": "docker compose up --wait -d postgres",
+    "db:down": "docker compose stop postgres",
+    "db:migrate": "npm run migration:run --workspace=@hush/server",
+    "start": "npm run start:prod --workspace=@hush/server"
+  },
+  "devDependencies": { "concurrently": "^9.2.1" }
+}

@@ -1,0 +1,18 @@
+# Node dependencies and generated output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Root-level environment is the single source of configuration
+/.env
+/.env.*
+**/.env
+**/.env.*
+!/.env.example
+
+# Local editor and operating-system files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

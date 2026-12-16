@@ -1,0 +1,22 @@
+import 'reflect-metadata';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { config } from 'dotenv';
+import { DataSource } from 'typeorm';
+import { UserEntity } from '../auth/user.entity.js';
+import { RoomEntity } from '../rooms/room.entity.js';
+import { RoomPlayerEntity } from '../rooms/room-player.entity.js';
+import { HostElectionVoteEntity } from '../rooms/host-election-vote.entity.js';
+import { ChatMessageEntity } from '../chat/chat-message.entity.js';
+import { SuspectMarkEntity } from '../suspects/suspect-mark.entity.js';
+import { GameRoundEntity } from '../rounds/game-round.entity.js';
+import { RoundVoteEntity } from '../rounds/round-vote.entity.js';
+import { RefreshTokenEntity } from '../auth/refresh-token.entity.js';
+
+const currentDir = dirname(fileURLToPath(import.meta.url));
+const rootEnvPath = resolve(currentDir, '../../../../.env');
+config({ path: rootEnvPath, quiet: true });
+config({ path: `${rootEnvPath}.example`, quiet: true });
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) throw new Error('Set DATABASE_URL in the repository root .env or .env.example before running migrations.');
+export default new DataSource({ type: 'postgres', url: databaseUrl, entities: [UserEntity, RefreshTokenEntity, RoomEntity, RoomPlayerEntity, HostElectionVoteEntity, ChatMessageEntity, SuspectMarkEntity, GameRoundEntity, RoundVoteEntity], migrations: [resolve(currentDir, '../migrations/*{.js,.ts}')], migrationsTableName: 'migrations', synchronize: false });
