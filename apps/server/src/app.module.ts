@@ -8,7 +8,7 @@ import { RoomsModule } from './rooms/rooms.module.js';
 import { ChatModule } from './chat/chat.module.js';
 import { SuspectsModule } from './suspects/suspects.module.js';
 import { RoundsModule } from './rounds/rounds.module.js';
-import { HealthController } from './health/health.controller.js';
+import { HealthModule } from './health/health.module.js';
 
 @Module({
   imports: [
@@ -38,7 +38,7 @@ import { HealthController } from './health/health.controller.js';
     ChatModule,
     SuspectsModule,
     RoundsModule,
+    HealthModule,
   ],
-  controllers: [HealthController],
 })
 export class AppModule {}

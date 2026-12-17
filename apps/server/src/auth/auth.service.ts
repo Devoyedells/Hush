@@ -10,6 +10,7 @@ import { UserEntity } from './user.entity.js'
 import { isTrustedClientOrigin } from '../common/client-origin.js'
 
 type TokenPair = { accessToken: string; refreshToken: string; tokenType: 'Bearer'; user: { id: string; email: string; name: string; avatarUrl: string | null; role: string; isLocal: boolean } }
+type LocalPlayerSession = Omit<TokenPair, 'refreshToken'>
 
 @Injectable()
 export class AuthService implements OnApplicationBootstrap {
@@ -76,7 +77,7 @@ export class AuthService implements OnApplicationBootstrap {
     return this.createSession(await this.users.save(user))
   }
 
-  async signInLocalPlayer(displayName: string): Promise<TokenPair> {
+  async signInLocalPlayer(displayName: string): Promise<LocalPlayerSession> {
     const name = displayName.trim()
     if (!name || name.length > 20) throw new BadRequestException('Display name must be 1 to 20 characters.')
     const id = randomUUID()
@@ -88,7 +89,16 @@ export class AuthService implements OnApplicationBootstrap {
       avatarUrl: null,
       role: 'player',
     })
-    return this.createSession(await this.users.save(user))
+    const saved = await this.users.save(user)
+    const accessToken = await this.jwt.signAsync(
+      { sub: saved.id, email: saved.email, role: saved.role, tokenType: 'local' },
+      { expiresIn: '365d' },
+    )
+    return {
+      accessToken,
+      tokenType: 'Bearer',
+      user: { id: saved.id, email: saved.email, name: saved.fullName, avatarUrl: null, role: saved.role, isLocal: true },
+    }
   }
 
   async updateLocalDisplayName(userId: string, displayName: string) {
@@ -161,7 +171,9 @@ export class AuthService implements OnApplicationBootstrap {
   }
 
   assertClientOrigin(origin?: string) {
-    if (!isTrustedClientOrigin(origin, this.config.get<string>('CLIENT_ORIGIN'))) throw new UnauthorizedException('Client origin is not allowed.')
+    if (!origin || !isTrustedClientOrigin(origin, this.config.get<string>('CLIENT_ORIGIN'))) {
+      throw new UnauthorizedException('Client origin is not allowed.')
+    }
     return origin
   }
 

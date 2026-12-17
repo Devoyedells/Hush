@@ -23,9 +23,9 @@ export class AuthController {
   }
 
   @Post('local')
-  async signInLocal(@Body() input: LocalPlayerDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
+  async signInLocal(@Body() input: LocalPlayerDto, @Req() request: Request) {
     this.assertBrowserRequest(request)
-    return this.writeSessionCookie(await this.auth.signInLocalPlayer(input.displayName), response)
+    return this.auth.signInLocalPlayer(input.displayName)
   }
 
   @Patch('profile')

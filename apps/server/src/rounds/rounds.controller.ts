@@ -7,6 +7,7 @@ class CastVoteDto { @IsUUID() targetUserId!:string }
 export class RoundsController {
  constructor(private readonly rounds:RoundsService){}
  @Post('rounds/start') start(@Param('code') code:string,@Req() req:any){return this.rounds.start(code,req.user.sub)}
+ @Post('rounds/reveal/continue') continueAfterReveal(@Param('code') code:string,@Req() req:any){return this.rounds.continueAfterReveal(code,req.user.sub)}
  @Get('role') role(@Param('code') code:string,@Req() req:any){return this.rounds.role(code,req.user.sub)}
  @Post('voting/start') startVoting(@Param('code') code:string,@Req() req:any){return this.rounds.startVoting(code,req.user.sub)}
  @Post('votes') vote(@Param('code') code:string,@Req() req:any,@Body() input:CastVoteDto){return this.rounds.vote(code,req.user.sub,input.targetUserId)}

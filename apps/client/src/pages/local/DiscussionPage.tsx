@@ -1,11 +1,208 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { ArrowRight, MessageCircle, ShieldAlert } from 'lucide-react'
-import { Link, Navigate, useNavigate } from 'react-router'
-import { categories } from '../../data/categories'
-import { readGame, writeGame } from '../../game/local-game'
-export function DiscussionPage(){const loaded=readGame();const [message,setMessage]=useState('');const [from,setFrom]=useState('');const [to,setTo]=useState('');const [secondsLeft,setSecondsLeft]=useState(60);const navigate=useNavigate();const timerEnded=useRef(false);const game=loaded;useEffect(()=>{if(!game)return;let deadline=game.discussionEndsAt;if(!deadline){deadline=Date.now()+(game.discussionDurationSeconds||60)*1000;game.discussionEndsAt=deadline;writeGame(game)}const tick=()=>{const remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));setSecondsLeft(remaining);if(remaining===0&&!timerEnded.current){timerEnded.current=true;navigate('/local/vote',{replace:true})}};tick();const timer=window.setInterval(tick,250);return()=>window.clearInterval(timer)},[game?.discussionEndsAt,navigate]);if(!loaded)return <Navigate to="/local/setup" replace/>;const category=categories.find(c=>c.id===game.categoryId)!;function toggle(id:string){game.suspects=game.suspects.includes(id)?game.suspects.filter(value=>value!==id):[...game.suspects,id];writeGame(game)}function send(event:FormEvent){event.preventDefault();if(!message.trim())return;game.messages.push({from:from||game.players[0].name,to:to||undefined,text:message.trim()});writeGame(game);setMessage('')}
- return <section className="animate-page-enter flex-1 py-6"><div className="flex items-start justify-between"><div><div className="text-[10px] font-extrabold tracking-[.16em] text-primary">MISSION 01 · DISCUSSION</div><h1 className="mt-3 text-4xl font-extrabold leading-none">Read the<br/><em className="font-serif font-semibold text-primary">room.</em></h1></div><div className="badge badge-warning badge-outline mt-2 gap-2 text-xs">{String(Math.floor(secondsLeft/60)).padStart(2,'0')}:{String(secondsLeft%60).padStart(2,'0')}</div><span className="badge badge-outline mt-2 gap-2 text-[9px]">● {game.players.length} PLAYERS</span></div><div className="alert my-4 border border-base-content/10 bg-base-200 text-sm"><span className="text-[9px] font-extrabold tracking-widest text-primary">CATEGORY</span><strong>{category.name}</strong><span className="ml-auto flex items-center gap-1 text-[9px] text-base-content/60"><EyeOffIcon/> Secret hidden</span></div>
- <div className="card mb-3 border border-base-content/10 bg-base-200"><div className="card-body gap-3 p-4"><div className="flex items-center justify-between"><span className="flex items-center gap-2 text-[10px] font-extrabold tracking-widest"><ShieldAlert size={16} className="text-secondary"/> PUBLIC SUSPECTS</span><span className="text-[8px] font-bold tracking-widest text-base-content/50">VISIBLE TO EVERYONE</span></div><p className="-mt-2 text-[10px] text-base-content/60">Mark anyone who seems suspicious. You can change this at any time.</p><div className="flex flex-wrap gap-2">{game.players.map(player=><button key={player.id} className={`btn btn-sm rounded-full ${game.suspects.includes(player.id)?'btn-secondary':'btn-ghost border border-base-content/15'}`} onClick={()=>toggle(player.id)}><span className="avatar placeholder"><span className="grid size-5 place-items-center rounded-full bg-base-300 text-[9px] text-primary">{player.name[0]}</span></span>{player.name}{game.suspects.includes(player.id)&&' •'}</button>)}</div></div></div>
- <div className="card mb-3 border border-base-content/10 bg-base-200"><div className="card-body gap-2 p-4"><div className="flex items-center justify-between"><span className="flex items-center gap-2 text-[10px] font-extrabold tracking-widest"><MessageCircle size={16} className="text-primary"/> ROOM CHAT</span><span className="text-[8px] font-bold tracking-widest text-base-content/50">ASK · TAG · REPLY</span></div><div className="flex h-44 flex-col gap-3 overflow-y-auto py-2">{game.messages.length===0?<div className="m-auto text-center text-[11px] leading-relaxed text-base-content/60">Ask someone a question to get started.<br/><span className="text-base-content/45">Choose a player to tag them.</span></div>:game.messages.map((item,index)=><div className="flex items-start gap-2" key={index}><span className="avatar placeholder"><span className="grid size-7 place-items-center rounded-full bg-base-300 text-[10px] font-bold text-primary">{item.from[0]}</span></span><div className="rounded-box bg-base-100 px-3 py-2"><strong className="text-[10px]">{item.from}{item.to&&<span className="text-primary"> → @{item.to}</span>}</strong><p className="mt-1 text-xs leading-relaxed">{item.text}</p></div></div>)}</div><form className="flex flex-wrap gap-2 border-t border-base-content/10 pt-3" onSubmit={send}><select className="select select-bordered select-sm flex-1" aria-label="Your name" value={from} onChange={e=>setFrom(e.target.value)}><option value="">As player</option>{game.players.map(p=><option key={p.id}>{p.name}</option>)}</select><select className="select select-bordered select-sm flex-1" aria-label="Tag a player" value={to} onChange={e=>setTo(e.target.value)}><option value="">Tag player</option>{game.players.map(p=><option key={p.id}>{p.name}</option>)}</select><div className="join w-full"><input className="input input-bordered join-item min-w-0 flex-1" value={message} onChange={e=>setMessage(e.target.value)} placeholder="Ask a question…"/><button className="btn btn-primary join-item" aria-label="Send message">↗</button></div></form></div></div><Link className="btn btn-primary w-full rounded-full" to="/local/vote">Move to voting <ArrowRight size={18}/></Link></section>
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { ArrowRight, MessageCircle, ShieldAlert } from "lucide-react";
+import { Link, Navigate, useNavigate } from "react-router";
+import { categories } from "../../data/categories";
+import { readGame, writeGame } from "../../game/local-game";
+export function DiscussionPage() {
+  const loaded = readGame();
+  const [message, setMessage] = useState("");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [secondsLeft, setSecondsLeft] = useState(60);
+  const navigate = useNavigate();
+  const timerEnded = useRef(false);
+  useEffect(() => {
+    if (!loaded) return;
+    let deadline = loaded.discussionEndsAt;
+    if (!deadline) {
+      deadline = Date.now() + (loaded.discussionDurationSeconds || 60) * 1000;
+      loaded.discussionEndsAt = deadline;
+      writeGame(loaded);
+    }
+    const tick = () => {
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining === 0 && !timerEnded.current) {
+        timerEnded.current = true;
+        navigate("/local/vote", { replace: true });
+      }
+    };
+    tick();
+    const timer = window.setInterval(tick, 250);
+    return () => window.clearInterval(timer);
+  }, [loaded?.discussionEndsAt, navigate]);
+  if (!loaded) return <Navigate to="/local/setup" replace />;
+  const game = loaded;
+  const category = categories.find((c) => c.id === game.categoryId)!;
+  function toggle(id: string) {
+    game.suspects = game.suspects.includes(id)
+      ? game.suspects.filter((value) => value !== id)
+      : [...game.suspects, id];
+    writeGame(game);
+  }
+  function send(event: FormEvent) {
+    event.preventDefault();
+    if (!message.trim()) return;
+    game.messages.push({
+      from: from || game.players[0].name,
+      to: to || undefined,
+      text: message.trim(),
+    });
+    writeGame(game);
+    setMessage("");
+  }
+  return (
+    <section className="animate-page-enter flex-1 py-6">
+      <div className="flex items-start justify-between">
+        <div>
+          <div className="text-[10px] font-extrabold tracking-[.16em] text-primary">
+            MISSION 01 · DISCUSSION
+          </div>
+          <h1 className="mt-3 text-4xl font-extrabold leading-none">
+            Read the
+            <br />
+            <em className="font-serif font-semibold text-primary">room.</em>
+          </h1>
+        </div>
+        <div className="badge badge-warning badge-outline mt-2 gap-2 text-xs">
+          {String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:
+          {String(secondsLeft % 60).padStart(2, "0")}
+        </div>
+        <span className="badge badge-outline mt-2 gap-2 text-[9px]">
+          ● {game.players.length} PLAYERS
+        </span>
+      </div>
+      <div className="alert my-4 border border-base-content/10 bg-base-200 text-sm">
+        <span className="text-[9px] font-extrabold tracking-widest text-primary">
+          CATEGORY
+        </span>
+        <strong>{category.name}</strong>
+        <span className="ml-auto flex items-center gap-1 text-[9px] text-base-content/60">
+          <EyeOffIcon /> Secret hidden
+        </span>
+      </div>
+      <div className="card mb-3 border border-base-content/10 bg-base-200">
+        <div className="card-body gap-3 p-4">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-2 text-[10px] font-extrabold tracking-widest">
+              <ShieldAlert size={16} className="text-secondary" /> PUBLIC
+              SUSPECTS
+            </span>
+            <span className="text-[8px] font-bold tracking-widest text-base-content/50">
+              VISIBLE TO EVERYONE
+            </span>
+          </div>
+          <p className="-mt-2 text-[10px] text-base-content/60">
+            Mark anyone who seems suspicious. You can change this at any time.
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {game.players.map((player) => (
+              <button
+                key={player.id}
+                className={`btn btn-sm rounded-full ${game.suspects.includes(player.id) ? "btn-secondary" : "btn-ghost border border-base-content/15"}`}
+                onClick={() => toggle(player.id)}
+              >
+                <span className="avatar placeholder">
+                  <span className="grid size-5 place-items-center rounded-full bg-base-300 text-[9px] text-primary">
+                    {player.name[0]}
+                  </span>
+                </span>
+                {player.name}
+                {game.suspects.includes(player.id) && " •"}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+      <div className="card mb-3 border border-base-content/10 bg-base-200">
+        <div className="card-body gap-2 p-4">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-2 text-[10px] font-extrabold tracking-widest">
+              <MessageCircle size={16} className="text-primary" /> ROOM CHAT
+            </span>
+            <span className="text-[8px] font-bold tracking-widest text-base-content/50">
+              ASK · TAG · REPLY
+            </span>
+          </div>
+          <div className="flex h-44 flex-col gap-3 overflow-y-auto py-2">
+            {game.messages.length === 0 ? (
+              <div className="m-auto text-center text-[11px] leading-relaxed text-base-content/60">
+                Ask someone a question to get started.
+                <br />
+                <span className="text-base-content/45">
+                  Choose a player to tag them.
+                </span>
+              </div>
+            ) : (
+              game.messages.map((item, index) => (
+                <div className="flex items-start gap-2" key={index}>
+                  <span className="avatar placeholder">
+                    <span className="grid size-7 place-items-center rounded-full bg-base-300 text-[10px] font-bold text-primary">
+                      {item.from[0]}
+                    </span>
+                  </span>
+                  <div className="rounded-box bg-base-100 px-3 py-2">
+                    <strong className="text-[10px]">
+                      {item.from}
+                      {item.to && (
+                        <span className="text-primary"> → @{item.to}</span>
+                      )}
+                    </strong>
+                    <p className="mt-1 text-xs leading-relaxed">{item.text}</p>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+          <form
+            className="flex flex-wrap gap-2 border-t border-base-content/10 pt-3"
+            onSubmit={send}
+          >
+            <select
+              className="select select-bordered select-sm flex-1"
+              aria-label="Your name"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            >
+              <option value="">As player</option>
+              {game.players.map((p) => (
+                <option key={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <select
+              className="select select-bordered select-sm flex-1"
+              aria-label="Tag a player"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            >
+              <option value="">Tag player</option>
+              {game.players.map((p) => (
+                <option key={p.id}>{p.name}</option>
+              ))}
+            </select>
+            <div className="join w-full">
+              <input
+                className="input input-bordered join-item min-w-0 flex-1"
+                value={message}
+                onChange={(e) => setMessage(e.target.value)}
+                placeholder="Ask a question…"
+              />
+              <button
+                className="btn btn-primary join-item"
+                aria-label="Send message"
+              >
+                ↗
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+      <Link className="btn btn-primary w-full rounded-full" to="/local/vote">
+        Move to voting <ArrowRight size={18} />
+      </Link>
+    </section>
+  );
 }
-function EyeOffIcon(){return <span aria-hidden="true">◉</span>}
+function EyeOffIcon() {
+  return <span aria-hidden="true">◉</span>;
+}

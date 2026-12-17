@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common'
+import { RequestMethod, ValidationPipe } from '@nestjs/common'
 import type { NestExpressApplication } from '@nestjs/platform-express'
 import helmet from 'helmet'
 import { ConfigService } from '@nestjs/config'
@@ -10,6 +10,13 @@ export function configureApp(app: NestExpressApplication, config: ConfigService)
     origin: (origin, callback) => callback(null, !origin || isTrustedClientOrigin(origin, config.get<string>('CLIENT_ORIGIN'))),
     credentials: true,
   })
-  app.setGlobalPrefix('api')
+  app.setGlobalPrefix('api', {
+    exclude: [
+      { path: '/', method: RequestMethod.GET },
+      { path: 'health/live.json', method: RequestMethod.GET },
+      { path: 'health/ready.json', method: RequestMethod.GET },
+      { path: 'health/data.json', method: RequestMethod.GET },
+    ],
+  })
   app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }))
 }

@@ -10,7 +10,7 @@ export class JwtAuthGuard implements CanActivate {
     if (!token) throw new UnauthorizedException();
     try {
       const payload = await this.jwt.verifyAsync(token)
-      if (payload.tokenType !== 'access') throw new UnauthorizedException()
+      if (payload.tokenType !== 'access' && payload.tokenType !== 'local') throw new UnauthorizedException()
       request.user = payload
       return true
     } catch { throw new UnauthorizedException(); }

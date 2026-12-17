@@ -29,9 +29,22 @@ async function bootstrap() {
   app.enableShutdownHooks()
   configureApp(app, app.get(ConfigService))
 
-  const port = Number(app.get(ConfigService).get<string>('PORT', '5500'))
+  const config = app.get(ConfigService)
+  const port = Number(config.get<string>('PORT', '5500'))
+  const backendUrl = config.get<string>('BACKEND_URL', `http://localhost:${port}`)
+  const frontendUrl = config.get<string>('CLIENT_ORIGIN', 'http://localhost:5000')
   await app.listen(port, '0.0.0.0')
-  logger.log(`Hush API listening at ${await app.getUrl()}/api`)
+
+  logger.log('--------------------------------------------------')
+  logger.log('Hush API server started successfully')
+  logger.log(`Allowed frontend origin: ${frontendUrl}`)
+  logger.log(`Server running on port: ${port}`)
+  logger.log(`Welcome page: ${backendUrl}/`)
+  logger.log(`API base: ${backendUrl}/api`)
+  logger.log(`Health readiness: ${backendUrl}/api/health`)
+  logger.log(`Health status: ${backendUrl}/health/data.json`)
+  logger.log(`Liveness endpoint: ${backendUrl}/health/live.json`)
+  logger.log('--------------------------------------------------')
 }
 
 void bootstrap().catch(error => {

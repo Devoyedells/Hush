@@ -1,6 +1,6 @@
 import { ConflictException, Injectable, NotFoundException } from '@nestjs/common'
 import { InjectRepository } from '@nestjs/typeorm'
-import { randomInt } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { DataSource, Repository } from 'typeorm'
 import { UserEntity } from '../auth/user.entity.js'
 import { HostElectionVoteEntity } from './host-election-vote.entity.js'
@@ -45,7 +45,7 @@ export class RoomsService {
       return this.getByCode(room.code)
     }
     if (room.phase !== 'lobby') throw new ConflictException('This game has already started.')
-    if (await this.players.count({ where: { roomId: room.id } }) >= 12) throw new ConflictException('This room is full.')
+    if (await this.players.count({ where: { roomId: room.id } }) >= 15) throw new ConflictException('This room is full.')
     await this.players.save(this.players.create({ roomId: room.id, userId: user.id }))
     this.events.publish(room.code)
     return this.getByCode(room.code)
@@ -64,6 +64,67 @@ export class RoomsService {
     }
   }
 
+  async addPlayerByEmail(code: string, hostUserId: string, email: string) {
+    const room = await this.findRoom(code)
+    if (room.hostUserId !== hostUserId) throw new ConflictException('Only the host can add players.')
+    if (room.phase !== 'lobby') throw new ConflictException('Players can only be added before the game starts.')
+    const normalizedEmail = email.trim().toLowerCase()
+    const users = this.dataSource.getRepository(UserEntity)
+    let user = await users.findOneBy({ email: normalizedEmail })
+    if (user?.googleSubject.startsWith('local:')) {
+      throw new ConflictException('That email belongs to a local-only profile. Use the player name field instead.')
+    }
+    if (!user) {
+      const displayName = normalizedEmail.split('@')[0].slice(0, 160)
+      user = await users.save(users.create({
+        googleSubject: `invite:${randomUUID()}`,
+        email: normalizedEmail,
+        fullName: displayName,
+        avatarUrl: null,
+        role: 'player',
+      }))
+    }
+    if (await this.players.exist({ where: { roomId: room.id, userId: user.id } })) {
+      throw new ConflictException('That player is already in this room.')
+    }
+    if (await this.players.count({ where: { roomId: room.id } }) >= 15) {
+      throw new ConflictException('This room is full.')
+    }
+    await this.players.save(this.players.create({ roomId: room.id, userId: user.id, online: false }))
+    this.events.publish(room.code)
+    return this.getByCode(room.code)
+  }
+
+  async renameLocalPlayer(code: string, hostUserId: string, playerUserId: string, displayName: string) {
+    const room = await this.findRoom(code)
+    if (room.mode !== 'local') throw new ConflictException('Player names can only be managed in a local Wi-Fi room.')
+    if (room.hostUserId !== hostUserId) throw new ConflictException('Only the host can rename players.')
+    if (room.phase !== 'lobby') throw new ConflictException('Players can only be renamed before the game starts.')
+    const name = displayName.trim()
+    if (!name || name.length > 20) throw new ConflictException('Display names must be 1 to 20 characters.')
+    const membership = await this.players.findOne({ where: { roomId: room.id, userId: playerUserId } })
+    if (!membership) throw new NotFoundException('Player is not in this room.')
+    const user = await this.dataSource.getRepository(UserEntity).findOneBy({ id: playerUserId })
+    if (!user?.googleSubject.startsWith('local:')) throw new ConflictException('Only local player profiles can be renamed by the host.')
+    user.fullName = name
+    await this.dataSource.getRepository(UserEntity).save(user)
+    this.events.publish(room.code)
+    return this.getByCode(room.code)
+  }
+
+  async removeLocalPlayer(code: string, hostUserId: string, playerUserId: string) {
+    const room = await this.findRoom(code)
+    if (room.mode !== 'local') throw new ConflictException('Players can only be managed in a local Wi-Fi room.')
+    if (room.hostUserId !== hostUserId) throw new ConflictException('Only the host can remove players.')
+    if (room.phase !== 'lobby') throw new ConflictException('Players can only be removed before the game starts.')
+    if (room.hostUserId === playerUserId) throw new ConflictException('The host cannot remove themselves from the room.')
+    const membership = await this.players.findOne({ where: { roomId: room.id, userId: playerUserId } })
+    if (!membership) throw new NotFoundException('Player is not in this room.')
+    await this.players.remove(membership)
+    this.events.publish(room.code)
+    return this.getByCode(room.code)
+  }
+
   async updateSettings(code: string, userId: string, categoryIds: string[], spyCount: number, discussionDurationSeconds: number) {
     const room = await this.findRoom(code)
     if (room.hostUserId !== userId) throw new ConflictException('Only the host can change room settings.')
@@ -77,7 +138,7 @@ export class RoomsService {
     }
     const count = await this.players.count({ where: { roomId: room.id, online: true } })
     room.categoryIds = selectedCategories
-    room.spyCount = Math.max(1, Math.min(spyCount, Math.floor(count / 3)))
+    room.spyCount = Math.max(1, Math.min(spyCount, Math.floor(count / 2)))
     room.discussionDurationSeconds = discussionDurationSeconds
     await this.rooms.save(room)
     this.events.publish(room.code)
